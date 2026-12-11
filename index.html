@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#071a2b">
+<title>Horizonte Azul</title>
+<style>
+:root{
+  --noite:#071a2b; --fundo:#0e3552; --por-do-sol:#ff9d5c; --espuma:#f4f9fb;
+  --st:env(safe-area-inset-top,0px); --sr:env(safe-area-inset-right,0px);
+  --sb:env(safe-area-inset-bottom,0px); --sl:env(safe-area-inset-left,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;
+  background:var(--noite);color:var(--espuma);font-family:system-ui,sans-serif;
+  user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;display:block;touch-action:none}
+[hidden]{display:none!important}
+
+.tela{position:fixed;inset:0;z-index:2;display:flex;overflow-y:auto;touch-action:pan-y;
+  padding:calc(16px + var(--st)) calc(24px + var(--sr)) calc(16px + var(--sb)) calc(24px + var(--sl))}
+.opaca{background:radial-gradient(ellipse at center,transparent 45%,#0008),
+  linear-gradient(165deg,var(--noite),var(--fundo))}
+.vidro{background:#ffffff14;border:1px solid #ffffff2e;border-radius:18px;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.painel{margin:auto;width:min(440px,100%);padding:20px;display:grid;gap:12px}
+h1{font-size:clamp(2rem,7vw,3.6rem);font-weight:250;line-height:1.05}
+h1::after{content:"";display:block;width:100%;height:2px;margin-top:14px;
+  background:linear-gradient(90deg,var(--por-do-sol),transparent)}
+h2{font-size:1.4rem;font-weight:600}
+p{line-height:1.5;opacity:.85}
+
+#menu{align-items:safe center;justify-content:space-between;flex-wrap:wrap;gap:20px}
+#menu>div{margin:auto;width:min(320px,100%);display:grid;gap:12px}
+
+button{min-width:48px;min-height:52px;padding:0 22px;color:inherit;font:600 1rem system-ui,sans-serif;
+  cursor:pointer;background:#ffffff17;border:1px solid #ffffff33;border-radius:14px;
+  transition:transform .08s,background .08s}
+button:active{transform:scale(.96);background:#ff9d5c55}
+button:focus-visible,input:focus-visible{outline:2px solid var(--por-do-sol);outline-offset:2px}
+
+label{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px}
+input[type=checkbox]{width:48px;height:48px;accent-color:var(--por-do-sol)}
+input[type=range]{width:55%;height:48px;accent-color:var(--por-do-sol)}
+
+#btnPausa{position:fixed;z-index:1;top:calc(12px + var(--st));left:calc(12px + var(--sl))}
+#fps{position:fixed;z-index:3;top:calc(10px + var(--st));right:calc(10px + var(--sr));
+  padding:4px 10px;border-radius:8px;background:#0009;font:600 .8rem system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;pointer-events:none}
+#dica{position:fixed;z-index:1;left:50%;bottom:calc(16px + var(--sb));transform:translateX(-50%);
+  padding:8px 14px;width:max-content;max-width:90%;pointer-events:none;display:none}
+@media (orientation:portrait){#dica.ativa{display:block}}
+#explorar button,#explorar>div{position:fixed;z-index:1;touch-action:none}
+#btnSair{top:calc(12px + var(--st));left:calc(124px + var(--sl))}
+#joy{left:calc(24px + var(--sl));bottom:calc(20px + var(--sb));width:132px;height:132px;border-radius:50%}
+#pino{position:absolute;left:38px;top:38px;width:54px;height:54px;border-radius:50%;background:#ffffffaa;pointer-events:none}
+#btnSubir,#btnDescer{right:calc(24px + var(--sr));width:64px;height:60px;font-size:1.4rem}
+#btnSubir{bottom:calc(92px + var(--sb))}
+#btnDescer{bottom:calc(22px + var(--sb))}
+button:disabled{opacity:.5}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<main id="menu" class="tela opaca">
+  <div><h1>Horizonte Azul</h1><p>Rios, mangues e mar aberto.</p></div>
+  <div>
+    <button data-acao="jogar">JOGAR</button>
+    <button data-acao="config">CONFIGURAÇÕES</button>
+    <button data-acao="sobre">SOBRE</button>
+    <button data-acao="instalar" id="btnInstalar" hidden>INSTALAR APP</button>
+  </div>
+</main>
+
+<section id="sobre" class="tela opaca" hidden>
+  <div class="painel vidro">
+    <h2>Sobre</h2>
+    <p>Horizonte Azul é um sandbox de navegação com motor de popa. Esta é a versão de fundação (Fase 2.1), com um mundo procedural de 10 × 10 km para explorar.</p>
+    <button data-acao="menu">Voltar</button>
+  </div>
+</section>
+
+<section id="config" class="tela" hidden style="background:#0005">
+  <div class="painel vidro">
+    <h2>Configurações</h2>
+    <label>Balanço de câmera <input type="checkbox" id="optBalanco" checked></label>
+    <label>Mostrar FPS <input type="checkbox" id="optFps" checked></label>
+    <label>Volume <span id="volValor">80%</span><input type="range" id="optVolume" min="0" max="100" value="80"></label>
+    <label>HORA DO JOGO <span id="horaValor"></span><input type="range" id="optHora" min="0" max="23.9" step="0.1"></label>
+    <label>Relógio automático <input type="checkbox" id="optRelogio" checked></label>
+    <label>Qualidade <select id="optQualidade" style="min-height:48px;min-width:120px;font-size:1rem"><option value="high">High</option><option value="low">Low</option></select></label>
+    <button data-acao="voltar">Voltar</button>
+  </div>
+</section>
+
+<section id="pausa" class="tela" hidden style="background:#0007">
+  <div class="painel vidro">
+    <h2>Jogo pausado</h2>
+    <button data-acao="continuar">Continuar</button>
+    <button data-acao="config">Configurações</button>
+    <button data-acao="menu">Sair para o menu</button>
+  </div>
+</section>
+
+<button id="btnPausa" class="vidro" data-acao="pausar" hidden>Pausar</button>
+<div id="explorar" hidden>
+  <button id="btnSair" class="vidro" data-acao="menu">VOLTAR AO MENU</button>
+  <div id="joy" class="vidro" aria-label="Mover câmera"><span id="pino"></span></div>
+  <button id="btnSubir" class="vidro" aria-label="Subir">▲</button>
+  <button id="btnDescer" class="vidro" aria-label="Descer">▼</button>
+</div>
+<div id="dica" class="vidro">Gire o celular para a horizontal</div>
+<div id="fps">-- FPS</div>
+
+<div id="erro" class="tela opaca" hidden style="z-index:10">
+  <div class="painel vidro">
+    <h2>Não foi possível iniciar</h2>
+    <p id="erroTexto"></p>
+    <button onclick="location.reload()">Tentar novamente</button>
+  </div>
+</div>
+
+<script>
+// Script clássico: funciona mesmo se o módulo principal falhar ao carregar
+function mostrarErro(msg){
+  document.getElementById('erroTexto').textContent = msg;
+  document.getElementById('erro').hidden = false;
+}
+
+/* PWA: manifest gerado em Blob. URLs precisam ser absolutas, pois blob: não serve de base */
+function criarManifest(){
+  const icone = (t) => {
+    const c = document.createElement('canvas'); c.width = c.height = t;
+    const g = c.getContext('2d'); g.scale(t / 512, t / 512);
+    g.fillStyle = '#071a2b'; g.fillRect(0, 0, 512, 512);
+    g.fillStyle = '#ff9d5c'; g.beginPath(); g.arc(256, 260, 100, 0, 7); g.fill();
+    g.fillStyle = '#0e5578'; g.fillRect(0, 270, 512, 242);
+    g.fillStyle = '#f4f9fb'; g.beginPath(); g.moveTo(140, 300); g.lineTo(372, 300); g.lineTo(320, 360); g.lineTo(192, 360); g.fill();
+    return { src: c.toDataURL('image/png'), sizes: `${t}x${t}`, type: 'image/png', purpose: 'any' };
+  };
+  const url = (p) => new URL(p, location.href).href;
+  const manifest = {
+    id: url('./index.html'), name: 'Horizonte Azul', short_name: 'Horizonte', lang: 'pt-BR',
+    start_url: url('./index.html'), scope: url('./'), display: 'standalone', orientation: 'landscape',
+    theme_color: '#071a2b', background_color: '#071a2b', icons: [icone(192), icone(512)]
+  };
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+  document.head.appendChild(link);
+}
+
+// O convite é capturado cedo para não se perder enquanto o módulo carrega
+let convite = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  convite = e;
+  document.getElementById('btnInstalar').hidden = false;
+});
+window.addEventListener('appinstalled', () => {
+  convite = null;
+  document.getElementById('btnInstalar').hidden = true;
+});
+async function instalarApp(){
+  if (!convite) return;
+  const evento = convite;
+  convite = null;
+  document.getElementById('btnInstalar').hidden = true;
+  try { await evento.prompt(); }
+  catch (e) { console.warn('Instalação não concluída:', e); }
+}
+try { criarManifest(); } catch (e) { console.warn('Manifest não gerado:', e); }
+</script>
+
+<script type="module" onerror="mostrarErro('Falha ao carregar o Three.js. Conecte-se à internet na primeira visita e tente de novo.')">
+import * as THREE from 'three';
+
+/* ===================== CONFIGURAÇÃO ===================== */
+const CONFIG = Object.freeze({
+  pixelRatioMax: 1.5,
+  sombraMapa: 1024,
+  deltaMax: 0.1,                 // evita saltos após travadas
+  horaInicial: 17,
+  segundosPorHora: 60,           // avanço do relógio: 1 min real = 1 h no jogo
+  aguaSegmentos: 160,
+  seed: 20261211,                // mesma seed = mesmo mapa
+  mundo: 10000,
+  mapa: 1025,                    // amostras por lado do heightmap (~9,8 m cada)
+  lodPasso: 10000 / 1024, lodNiveis: 5, lodCelulas: 64   // anéis de 10, 20, 40, 80 e 160 m
+});
+
+// Ondas [dirX, dirZ, comprimento (m), amplitude (m), velocidade (m/s)]
+// Única fonte para o shader E para o JavaScript (flutuação)
+const ONDAS = [
+  [ 1.0,  0.2, 18, 0.22, 3.2],
+  [ 0.6,  0.8, 11, 0.12, 2.6],
+  [-0.3,  1.0,  6, 0.06, 2.0],
+  [ 0.8, -0.6,  3.5, 0.03, 1.6]
+].map(([x, z, comp, amp, vel]) => {
+  const n = Math.hypot(x, z), k = 2 * Math.PI / comp;
+  return { kx: x / n * k, kz: z / n * k, amp, w: vel * k };
+});
+
+// Paletas por hora: [hora, zênite, horizonte, cor do sol, força do sol, luz ambiente]
+const CICLO = [
+  [0,    0x020818, 0x0b1730, 0xff7a3d, 0,   0.35],
+  [4.8,  0x07112b, 0x1b2545, 0xff7a3d, 0,   0.35],
+  [6,    0x38558f, 0xf29a6b, 0xff8a4a, 0.5, 0.55],
+  [8,    0x3f86d1, 0xbcd9ee, 0xffe0bc, 2.0, 0.85],
+  [12,   0x1f6fc4, 0xb5dcf5, 0xfff6e8, 2.8, 1.0,  0.007],
+  [16,   0x2d6cb5, 0xc8d4de, 0xffe3b8, 2.3, 0.9,  0.008],
+  [17.8, 0x34518f, 0xff9552, 0xff7a35, 0.8, 0.6,  0.010],
+  [19.2, 0x101c43, 0x4a345c, 0xff6a30, 0,   0.4,  0.011],
+  [20.5, 0x020818, 0x0b1730, 0xff7a3d, 0,   0.35],
+  [24,   0x020818, 0x0b1730, 0xff7a3d, 0,   0.35]
+].map(([h, z, hz, s, si, a]) => ({ h, z: new THREE.Color(z), hz: new THREE.Color(hz), s: new THREE.Color(s), si, a }));
+
+const QUALIDADE = {
+  high: { pr: 1.5, grama: 24000, perto: 450, longe: 1800, sombra: 2048, aniso: 8 },
+  low:  { pr: 1.0, grama: 8000,  perto: 250, longe: 900,  sombra: 1024, aniso: 1 }
+};
+
+/* ===================== ESTADO ===================== */
+const GameState = Object.freeze({ MENU:'MENU', JOGO:'JOGO', CONFIG:'CONFIG', PAUSA:'PAUSA' });
+const estado = {
+  atual: GameState.MENU,
+  retornoConfig: GameState.MENU,
+  opcoes: { balancoCamera: true, mostrarFps: true, volume: 0.8, relogio: true, qualidade: 'high' },  // valem durante a sessão
+  hora: CONFIG.horaInicial,
+  tempoOndas: 0
+};
+const ehMobile = navigator.userAgentData?.mobile ?? matchMedia('(pointer: coarse)').matches;
+const $ = (id) => document.getElementById(id);
+
+/* ===================== CENA ===================== */
+// Uniforms compartilhados: céu e água usam os mesmos objetos
+const U = {
+  zenite: { value: new THREE.Color() }, horizonte: { value: new THREE.Color() },
+  corSol: { value: new THREE.Color() }, forcaSol: { value: 0 },
+  dirSol: { value: new THREE.Vector3(0, 1, 0) }, dirLua: { value: new THREE.Vector3(0, -1, 0) },
+  noite: { value: 0 }, densidade: { value: 0.0002 }, tempo: { value: 0 }
+};
+
+const GLSL_CEU = `
+  uniform vec3 zenite, horizonte, corSol, dirSol, dirLua;
+  uniform float forcaSol, noite, densidade, tempo;
+  vec3 gradiente(vec3 d){ return mix(horizonte, zenite, smoothstep(0.0, 0.45, d.y)); }`;
+const GLSL_SAIDA = `
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>`;
+
+function criarCeu(){
+  const material = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: U,
+    vertexShader: `
+      varying vec3 vDir;
+      void main(){
+        vDir = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: GLSL_CEU + `
+      varying vec3 vDir;
+      float sorteio(vec3 p){
+        p = fract(p * 0.3183 + 0.1); p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+      void main(){
+        vec3 d = normalize(vDir);
+        vec3 cor = gradiente(d);
+        float acima = smoothstep(-0.01, 0.015, d.y);
+
+        // Sol com halo
+        float s = max(dot(d, dirSol), 0.0);
+        cor += corSol * (smoothstep(0.9993, 0.9996, s) * 4.0 + pow(s, 64.0) * 0.35)
+               * acima * smoothstep(-0.08, 0.05, dirSol.y);
+
+        // Estrelas procedurais
+        vec3 p = d * 150.0;
+        float estrela = step(0.985, sorteio(floor(p))) * (1.0 - smoothstep(0.05, 0.25, length(fract(p) - 0.5)));
+        cor += vec3(estrela) * noite * smoothstep(0.02, 0.2, d.y);
+
+        // Lua com manchas suaves
+        float l = dot(d, dirLua);
+        float disco = smoothstep(0.99950, 0.99965, l);
+        float mancha = 0.85 + 0.15 * sin(d.x * 260.0) * sin(d.y * 310.0 + d.z * 190.0);
+        cor = mix(cor, vec3(0.75, 0.82, 0.95) * mancha, disco * noite * acima);
+        cor += vec3(0.1, 0.16, 0.3) * pow(max(l, 0.0), 200.0) * noite * acima;
+
+        gl_FragColor = vec4(cor, 1.0);` + GLSL_SAIDA + `
+      }`
+  });
+  const ceu = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), material);
+  ceu.renderOrder = -1;          // desenhado primeiro, atrás de tudo
+  ceu.frustumCulled = false;
+  return ceu;
+}
+
+// Mesma matemática nos dois lados, gerada a partir de ONDAS
+const n5 = (v) => v.toFixed(5);
+const GLSL_ONDAS = `
+  vec3 onda(vec2 p){   // x = altura, yz = inclinação
+    vec3 r = vec3(0.0); float f;
+    ${ONDAS.map((o) => `
+    f = dot(p, vec2(${n5(o.kx)}, ${n5(o.kz)})) + tempo * ${n5(o.w)};
+    r += vec3(${n5(o.amp)} * sin(f), ${n5(o.amp)} * cos(f) * vec2(${n5(o.kx)}, ${n5(o.kz)}));`).join('')}
+    return r;
+  }`;
+
+function alturaOnda(x, z, t){
+  let y = 0, dx = 0, dz = 0;
+  for (const o of ONDAS){
+    const f = x * o.kx + z * o.kz + t * o.w;
+    y += o.amp * Math.sin(f);
+    const d = o.amp * Math.cos(f);
+    dx += d * o.kx; dz += d * o.kz;
+  }
+  return { y, dx, dz };
+}
+
+function criarAgua(){
+  // Malha densa perto do centro e esparsa no horizonte
+  const geo = new THREE.PlaneGeometry(2, 2, CONFIG.aguaSegmentos, CONFIG.aguaSegmentos);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const abrir = (u) => u * (120 + 12000 * u * u * u * u);
+  for (let i = 0; i < pos.count; i++) pos.setXYZ(i, abrir(pos.getX(i)), 0, abrir(pos.getZ(i)));
+
+  const material = new THREE.ShaderMaterial({
+    uniforms: U,
+    vertexShader: GLSL_CEU + GLSL_ONDAS + `
+      varying vec3 vPos;
+      void main(){
+        vec3 p = (modelMatrix * vec4(position, 1.0)).xyz;   // a água segue a câmera
+        // Longe as ondas somem, evitando serrilhado na malha esparsa
+        p.y = onda(p.xz).x * (1.0 - smoothstep(150.0, 400.0, length(position.xz)));
+        vPos = p;
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: GLSL_CEU + GLSL_ONDAS + `
+      varying vec3 vPos;
+      void main(){
+        vec3 olhar = cameraPosition - vPos;
+        float dist = length(olhar);
+        vec3 V = olhar / dist;
+        vec2 inc = onda(vPos.xz).yz * (1.0 - smoothstep(60.0, 220.0, dist));
+        // Ondulações finas só na normal (sem custo de geometria)
+        vec2 q = vPos.xz;
+        inc += (1.0 - smoothstep(10.0, 60.0, dist)) * 0.05 * vec2(
+          sin(q.x * 3.1 + q.y * 1.7 + tempo * 2.3) + sin(q.x * 5.3 - q.y * 4.1 - tempo * 3.1),
+          sin(q.y * 2.9 - q.x * 1.3 + tempo * 1.9) + sin(q.y * 6.1 + q.x * 3.7 + tempo * 2.7));
+        vec3 N = normalize(vec3(-inc.x, 1.0, -inc.y));
+
+        vec3 R = reflect(-V, N);
+        R.y = abs(R.y);
+        float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+        vec3 fundo = vec3(0.004, 0.045, 0.065) * (0.2 + forcaSol * 0.4);
+        vec3 cor = mix(fundo, gradiente(R), fresnel);
+
+        // Brilho do Sol e da Lua
+        cor += corSol * pow(max(dot(R, dirSol), 0.0), 250.0) * forcaSol * 1.5 * step(0.0, dirSol.y);
+        cor += vec3(0.35, 0.5, 0.8) * pow(max(dot(R, dirLua), 0.0), 200.0) * noite * step(0.0, dirLua.y);
+        cor = mix(cor, horizonte, 1.0 - exp(-densidade * densidade * dist * dist));
+
+        gl_FragColor = vec4(cor, 1.0);` + GLSL_SAIDA + `
+      }`
+  });
+  const agua = new THREE.Mesh(geo, material);
+  agua.frustumCulled = false;
+  return agua;
+}
+
+function criarCaixote(){
+  const geo = new THREE.BoxGeometry(1.2, 1, 1.2);
+  const caixote = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xa8692f, roughness: 0.75 }));
+  caixote.castShadow = caixote.receiveShadow = true;
+  caixote.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x3d230d })));
+  return caixote;
+}
+
+function criarCena(){
+  const cena = new THREE.Scene();
+
+  const ceu = criarCeu();
+  const sol = new THREE.DirectionalLight(0xffffff, 0);
+  sol.castShadow = true;
+  sol.shadow.bias = -0.0004;
+  sol.shadow.mapSize.setScalar(CONFIG.sombraMapa);
+  const lua = new THREE.DirectionalLight(0x8fb0ff, 0);
+  const ambiente = new THREE.HemisphereLight(0xffffff, 0x14384a, 1);
+
+  // FASE 2: Terreno, margens, vegetação e mundo.
+  const agua = criarAgua();
+
+  // FASE 3: o caixote dá lugar ao barco (GLTFLoader) e à física de navegação.
+  const caixote = criarCaixote();
+  caixote.position.set(eixoRio(0), 0, 0);
+  const marcador = new THREE.Mesh(new THREE.OctahedronGeometry(1),
+    new THREE.MeshBasicMaterial({ color: 0xff9d5c, fog: false }));
+  cena.fog = new THREE.FogExp2(0x000000, 0.0002);
+  const terreno = criarTerreno(), grama = criarGrama();
+  criarArvores(cena);
+  cena.add(grama, sol.target);
+  cena.add(ceu, terreno, agua, caixote, marcador, sol, lua, ambiente);
+
+  // FASE FUTURA: Pesca, peixes e sistemas de exploração.
+  return { cena, ceu, terreno, grama, agua, marcador, sol, lua, ambiente, caixote };
+}
+
+/* ===================== TERRENO PROCEDURAL ===================== */
+function criarRuido(seed){   // Perlin 2D com permutação sorteada pela seed
+  let a = seed >>> 0;
+  const rnd = () => {
+    a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+  const p = [...Array(256).keys()];
+  for (let i = 255; i > 0; i--){ const j = rnd() * (i + 1) | 0; [p[i], p[j]] = [p[j], p[i]]; }
+  const perm = Uint8Array.from([...p, ...p]);
+  const grad = (h, x, y) => ((h & 1) ? -x : x) + ((h & 2) ? -y : y);
+  const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+  const ruido = (x, y) => {
+    const X = Math.floor(x), Y = Math.floor(y), i = X & 255, j = Y & 255;
+    x -= X; y -= Y;
+    const u = fade(x), A = perm[i] + j, B = perm[i + 1] + j;
+    const c = grad(perm[A], x, y), d = grad(perm[B], x - 1, y);
+    const e = grad(perm[A + 1], x, y - 1), f = grad(perm[B + 1], x - 1, y - 1);
+    const m = c + u * (d - c);
+    return m + fade(y) * (e + u * (f - e) - m);
+  };
+  return { ruido, rnd };
+}
+const { ruido, rnd } = criarRuido(CONFIG.seed);
+const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const mistura = (a, b, t) => a + (b - a) * t;
+
+// Convenção: norte = -Z, sul (mar) = +Z, leste = +X
+// Rios definidos por splines (sem ruído no percurso)
+const spline = (pontos) => new THREE.SplineCurve(pontos.map(([a, b]) => new THREE.Vector2(a, b))).getPoints(600);
+function naTabela(t, a){   // interpola t (crescente em x) no valor a
+  let i = 0, f = t.length - 1;
+  while (f - i > 1){ const m = (i + f) >> 1; if (t[m].x > a) f = m; else i = m; }
+  return mistura(t[i].y, t[f].y, sm01((a - t[i].x) / (t[f].x - t[i].x || 1)));
+}
+const sm01 = (v) => Math.min(1, Math.max(0, v));
+// principal: [z, x] de norte a sul. afluente: [x, z] vindo do oeste
+const RIO = spline([[-5000,-900],[-3800,300],[-2600,900],[-1400,-200],[-200,-800],[900,100],[2000,500],[3000,0],[5000,0]]);
+const AFLUENTE = spline([[-5000,-1500],[-3600,-900],[-2400,-1100],[-1500,0],[-500,-200]]);
+const eixoRio = (z) => naTabela(RIO, z);
+const LAGOS = [[-2800,-2900,430],[2700,-3000,360],[2900,-500,520],[-2900,1300,390],[2300,1200,300]];
+
+function distRio(x, z){
+  const xj = eixoRio(-200);      // foz do afluente (distância contínua, sem degraus)
+  const da = Math.hypot(Math.max(0, x - xj), z - naTabela(AFLUENTE, Math.min(x, xj))) * 1.4;
+  return Math.min(Math.abs(x - eixoRio(z)), da);
+}
+// Duas estradas de terra: uma acompanha o rio, outra corta de leste a oeste
+function distEstrada(x, z){
+  const a = Math.abs(x - eixoRio(z) - 520 - 110 * Math.sin(z / 330)) * 0.85
+          + Math.max(0, -4300 - z) + Math.max(0, z - 2300);
+  const b = Math.abs(z + 1900 - 380 * Math.sin(x / 800)) * 0.9 + Math.max(0, Math.abs(x) - 4200);
+  return Math.min(a, b, 600);
+}
+const floresta = (x, z) => sm(-0.05, 0.25, ruido(x / 520 + 71, z / 520 + 13) + 0.3 * ruido(x / 130, z / 130));
+const crista = (x, z) => (1 - Math.abs(ruido(x, z))) ** 2;   // cumeadas afiadas
+
+// Altura em metros (nível do mar = 0)
+function altura(x, z){
+  const d = distRio(x, z);
+  const larg = 55 + 100 * sm(-5000, 3000, z);
+  let h = 14 + 16 * (ruido(x / 800, z / 800) + 0.4 * ruido(x / 270, z / 270)) + 3 * ruido(x / 75, z / 75);
+  // Cordilheiras: recuam perto de rios e estradas
+  const serra = sm(-0.15, 0.25, ruido(x / 2100 + 11, z / 2100 + 5)) * sm(150, 1300, d) * (0.15 + 0.85 * sm(15, 550, distEstrada(x, z)));
+  if (serra > 0)
+    h += serra * (230 * crista(x / 900, z / 900) + 50 * crista(x / 320 + 9, z / 320) + 16 * crista(x / 110, z / 110 + 4));
+  h = Math.max(h, 4);
+  for (const [lx, lz, r] of LAGOS){
+    const dl = Math.hypot(x - lx, z - lz) * (1 + 0.35 * ruido(x / 240, z / 240));
+    if (dl < r * 2.2) h = mistura(-7, h, sm(r * 0.55, r * 2.2, dl));
+  }
+  h = mistura(Math.min(h, 4), h, sm(larg, larg + 850, d));      // vale
+
+  const delta = sm(1500, 2400, z) * (1 - sm(700, 1600, d));
+  if (delta > 0){
+    let m = 1.4 + 1.6 * ruido(x / 140, z / 140);
+    m = mistura(-3, m, sm(0.02, 0.16, Math.abs(ruido(x / 320 + 3, z / 900))));
+    h = mistura(h, m, delta);
+  }
+  h = mistura(-7, h, sm(larg * 0.4, larg * 1.6, d));            // leito
+
+  const costa = 3100 + 400 * ruido(x / 900, 23.5);
+  h = mistura(h, -22, sm(costa - 450, costa + 350, z));
+  if (z > 3300){
+    const v = ruido(x / 600 + 7, z / 600) + 0.4 * ruido(x / 220, z / 220 + 9);
+    h = mistura(h, Math.max(h, -20 + 100 * sm(-0.05, 0.8, v)), sm(3300, 3900, z));
+  }
+  return mistura(h, -22, sm(4500, 5000, Math.max(Math.abs(x), Math.abs(z))));
+}
+
+/* ===================== HEIGHTMAP E MALHA CONTÍNUA ===================== */
+const N = CONFIG.mapa, alturas = new Float32Array(N * N);
+const texels = new Uint16Array(N * N * 4);
+const mapaAlt = new THREE.DataTexture(texels, N, N, THREE.RGBAFormat, THREE.HalfFloatType);
+mapaAlt.magFilter = mapaAlt.minFilter = THREE.LinearFilter;
+let mapaPronto = false;
+
+// Gera o mapa em fatias, sem travar o menu
+async function gerarMapa(){
+  const botao = document.querySelector('[data-acao="jogar"]');
+  botao.disabled = true; botao.textContent = 'Gerando mapa…';
+  let pausa = performance.now();
+  for (let j = 0; j < N; j++){
+    for (let i = 0; i < N; i++){
+      const k = j * N + i;
+      const x = (i / (N - 1) - 0.5) * CONFIG.mundo, z = (j / (N - 1) - 0.5) * CONFIG.mundo;
+      alturas[k] = altura(x, z);
+      texels.set([alturas[k], distEstrada(x, z), floresta(x, z), 0].map(THREE.DataUtils.toHalfFloat), k * 4);
+    }
+    if (performance.now() - pausa > 30){ await new Promise((r) => setTimeout(r)); pausa = performance.now(); }
+  }
+  mapaAlt.needsUpdate = true;
+  semearArvores();
+  mapaPronto = true;
+  botao.disabled = false; botao.textContent = 'JOGAR';
+}
+
+// Leitura bilinear na CPU, igual à da GPU (câmera agora, física na Fase 3)
+function alturaMapa(x, z){
+  const f = (v) => THREE.MathUtils.clamp((v / CONFIG.mundo + 0.5) * (N - 1), 0, N - 1.001);
+  const u = f(x), v = f(z), i = Math.floor(u), j = Math.floor(v), k = j * N + i;
+  return mistura(mistura(alturas[k], alturas[k + 1], u - i),
+                 mistura(alturas[k + N], alturas[k + N + 1], u - i), v - j);
+}
+
+// Uma única malha em anéis (LOD). position.y guarda o espaçamento do anel
+function geometriaTerreno(){
+  const c = CONFIG.lodCelulas, lado = 2 * c + 1, pos = [], idx = [];
+  for (let n = 0; n < CONFIG.lodNiveis; n++){
+    const passo = CONFIG.lodPasso * 2 ** n, base = pos.length / 3;
+    for (let j = -c; j <= c; j++) for (let i = -c; i <= c; i++) pos.push(i * passo, passo, j * passo);
+    for (let j = 0; j < 2 * c; j++) for (let i = 0; i < 2 * c; i++){
+      const dentro = (v) => v >= c / 2 && v < c * 1.5;
+      if (n > 0 && dentro(i) && dentro(j)) continue;          // furo ocupado pelo anel menor
+      const a = base + j * lado + i, b = a + 1, d = a + lado, e = d + 1;
+      idx.push(a, d, b, b, d, e);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
+  geo.setIndex(idx);
+  return geo;
+}
+
+const GLSL_MAPA = `
+  uniform sampler2D mapaAlt;
+  varying vec2 vXZ;
+  vec3 mapaT(vec2 p){   // altura, distância da estrada, floresta
+    return texture2D(mapaAlt, (p / ${CONFIG.mundo}.0 + 0.5) * ${N - 1}.0 / ${N}.0 + 0.5 / ${N}.0).rgb;
+  }
+  float alturaT(vec2 p){ return mapaT(p).r; }`;
+
+// 4 padrões repetíveis em uma textura só: R grama, G areia, B rocha, A terra
+function criarDetalhe(){
+  const T = 256, dados = new Uint8Array(T * T * 4);
+  const sorte = (i, j, c) => { const v = Math.sin(i * 127.1 + j * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const valor = (x, y, p, c) => {
+    const u = x / T * p, v = y / T * p, i = Math.floor(u), j = Math.floor(v);
+    const a = (m, n) => sorte((i + m) % p, (j + n) % p, c);
+    const fx = sm(0, 1, u - i);
+    return mistura(mistura(a(0, 0), a(1, 0), fx), mistura(a(0, 1), a(1, 1), fx), sm(0, 1, v - j));
+  };
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++){
+    dados.set([
+      0.45 * valor(x, y, 16, 1) + 0.55 * valor(x, y, 128, 2),
+      0.3 * valor(x, y, 8, 3) + 0.7 * sorte(x, y, 4),
+      0.6 * Math.abs(valor(x, y, 8, 5) * 2 - 1) + 0.4 * valor(x, y, 64, 6),
+      0.5 * valor(x, y, 32, 7) + 0.5 * valor(x, y, 96, 8)
+    ].map((v) => v * 255), (y * T + x) * 4);
+  }
+  const t = new THREE.DataTexture(dados, T, T);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+let detalhe;
+
+// Deslocamento dos anéis, usado pelo material visível e pelo de sombra
+function deslocar(sh){
+  sh.uniforms.mapaAlt = { value: mapaAlt };
+  sh.vertexShader = GLSL_MAPA + sh.vertexShader.replace('#include <begin_vertex>', `
+    float passo = position.y, meia = ${CONFIG.lodCelulas}.0 * passo;
+    float k = clamp((max(abs(position.x), abs(position.z)) - 0.7 * meia) / (0.25 * meia), 0.0, 1.0);
+    vec2 p = position.xz - fract(position.xz / passo * 0.5) * 2.0 * passo * k;
+    vXZ = p + modelMatrix[3].xz;
+    vec3 transformed = vec3(p.x, alturaT(vXZ), p.y);`);
+}
+
+function criarTerreno(){
+  detalhe = criarDetalhe();
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, shadowSide: THREE.DoubleSide });
+  material.onBeforeCompile = (sh) => {
+    deslocar(sh);
+    const cor = (hex) => ({ value: new THREE.Color(hex) });
+    Object.assign(sh.uniforms, { detalhe: { value: detalhe },
+      grama: cor(0x66853a), mata: cor(0x25401f), areia: cor(0xcdb887), rocha: cor(0x77706a), terra: cor(0x8a6440) });
+    sh.fragmentShader = GLSL_MAPA + 'uniform sampler2D detalhe;\nuniform vec3 grama, mata, areia, rocha, terra;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `
+        vec3 m = mapaT(vXZ);
+        float e = ${(10000 / 1024).toFixed(4)};
+        vec3 nm = normalize(vec3(alturaT(vXZ - vec2(e, 0.0)) - alturaT(vXZ + vec2(e, 0.0)), 2.0 * e,
+                                 alturaT(vXZ - vec2(0.0, e)) - alturaT(vXZ + vec2(0.0, e))));
+        vec4 t = texture2D(detalhe, vXZ / 11.0), g = texture2D(detalhe, vXZ / 143.0);
+        vec4 d = t * 0.55 + g * 0.45;
+        vec3 tom = mix(grama * (0.35 + 1.3 * d.r), mata * (0.4 + 1.2 * d.r), m.b);
+        float pedra = max(smoothstep(110.0, 180.0, m.r + g.b * 40.0), smoothstep(0.12, 0.3, 1.0 - nm.y + (d.b - 0.5) * 0.15));
+        tom = mix(tom, rocha * (0.3 + 1.4 * d.b), pedra);
+        tom = mix(tom, areia * (0.65 + 0.7 * d.g), 1.0 - smoothstep(1.5, 4.5, m.r + (g.g - 0.5) * 3.0));
+        float via = (1.0 - smoothstep(4.0, 7.5, m.g + (t.a - 0.5) * 2.0)) * smoothstep(0.8, 2.0, m.r);
+        diffuseColor.rgb = mix(tom, terra * (0.55 + 0.9 * d.a), via);`)
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(nm, 0.0)).xyz);');
+  };
+  const malha = new THREE.Mesh(geometriaTerreno(), material);
+  malha.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  malha.customDepthMaterial.onBeforeCompile = deslocar;
+  malha.receiveShadow = malha.castShadow = true;
+  malha.frustumCulled = false;
+  return malha;
+}
+
+/* ===================== VEGETAÇÃO INSTANCIADA ===================== */
+const CELULA = 400, celulas = new Map();
+let arvPerto, arvLonge, centroArvores = null;
+
+function semearArvores(){
+  let s0 = CONFIG.seed;
+  const sorte = () => (s0 = s0 * 16807 % 2147483647) / 2147483647;
+  for (let gz = -4600; gz < 4900; gz += 19) for (let gx = -4900; gx < 4900; gx += 19){
+    const x = gx + sorte() * 17, z = gz + sorte() * 17;
+    if (sorte() > floresta(x, z) * 0.8) continue;
+    const y = alturaMapa(x, z);
+    if (y < 3.5 || y > 130 || distEstrada(x, z) < 14) continue;
+    if (Math.hypot(alturaMapa(x + 5, z) - y, alturaMapa(x, z + 5) - y) > 3) continue;   // muito íngreme
+    const chave = Math.floor(x / CELULA) + ',' + Math.floor(z / CELULA);
+    if (!celulas.has(chave)) celulas.set(chave, []);
+    celulas.get(chave).push(x, y - 0.4, z, 0.7 + sorte() * 0.7);
+  }
+  centroArvores = null;
+}
+
+function criarArvores(cena){
+  // Perto: tronco + copa em camadas numa só geometria. Longe: cone de 4 lados
+  const perto = new THREE.LatheGeometry([[0.35,0],[0.3,2],[2.5,2.2],[0.9,4.4],[1.8,4.6],[0.01,8.4]]
+    .map(([r, y]) => new THREE.Vector2(r, y)), 7);
+  const p = perto.attributes.position, cores = [], tronco = new THREE.Color(0x4d3520), copa = new THREE.Color(0x2c5428);
+  for (let i = 0; i < p.count; i++){ const c = p.getY(i) < 2.1 ? tronco : copa; cores.push(c.r, c.g, c.b); }
+  perto.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3));
+  const longe = new THREE.ConeGeometry(2.2, 7.5, 4, 1, true).translate(0, 4.2, 0);
+  arvPerto = new THREE.InstancedMesh(perto, new THREE.MeshLambertMaterial({ vertexColors: true }), 3000);
+  arvLonge = new THREE.InstancedMesh(longe, new THREE.MeshLambertMaterial({ color: 0x2c5028 }), 12000);
+  for (const a of [arvPerto, arvLonge]){ a.frustumCulled = false; a.count = 0; cena.add(a); }
+  arvPerto.castShadow = true;
+}
+
+const matriz = new THREE.Matrix4();
+function atualizarArvores(){
+  const f = drone.alvo, q = QUALIDADE[estado.opcoes.qualidade];
+  if (!mapaPronto || (centroArvores && centroArvores.distanceTo(f) < 80)) return;
+  centroArvores = f.clone();
+  arvPerto.count = arvLonge.count = 0;
+  const lista = [...celulas.keys()].map((k) => {
+    const [i, j] = k.split(',').map(Number);
+    return { k, d: Math.hypot((i + 0.5) * CELULA - f.x, (j + 0.5) * CELULA - f.z) };
+  }).filter((c) => c.d < q.longe + CELULA).sort((a, b) => a.d - b.d);
+  for (const { k } of lista){
+    const a = celulas.get(k);
+    for (let n = 0; n < a.length; n += 4){
+      const d = Math.hypot(a[n] - f.x, a[n + 2] - f.z);
+      if (d > q.longe) continue;
+      const m = d < q.perto ? arvPerto : arvLonge;
+      if (m.count >= m.instanceMatrix.count) continue;
+      matriz.makeScale(a[n + 3], a[n + 3], a[n + 3]).setPosition(a[n], a[n + 1], a[n + 2]);
+      m.setMatrixAt(m.count++, matriz);
+    }
+  }
+  arvPerto.instanceMatrix.needsUpdate = arvLonge.instanceMatrix.needsUpdate = true;
+}
+
+// Grama: tufos que se repetem ao redor do ponto observado; altura e vento no shader
+function criarGrama(){
+  const geo = new THREE.InstancedBufferGeometry(), v = [];
+  for (const a of [0, 2.1, 4.2]){
+    const c = Math.cos(a), s = Math.sin(a);
+    v.push(c * 0.3 - s * 0.07, 0, s * 0.3 + c * 0.07,  c * 0.3 + s * 0.07, 0, s * 0.3 - c * 0.07,  c * 0.5, 1, s * 0.5);
+  }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  const desl = new Float32Array(QUALIDADE.high.grama * 3).map(() => Math.random());
+  geo.setAttribute('desl', new THREE.InstancedBufferAttribute(desl, 3));
+  const material = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { ...U, mapaAlt: { value: mapaAlt }, centro: { value: new THREE.Vector2() } },
+    vertexShader: GLSL_CEU + GLSL_MAPA + `
+      attribute vec3 desl;
+      uniform vec2 centro;
+      varying vec2 vInfo;      // altura na folha, distância da câmera
+      void main(){
+        vec2 p = mod(desl.xy * 120.0 - centro + 60.0, 120.0) - 60.0;
+        vec2 w = p + centro;
+        vec3 m = mapaT(w);
+        float esc = (1.0 - smoothstep(40.0, 60.0, length(p))) * step(4.0, m.r) * step(m.r, 90.0)
+                  * step(9.0, m.g) * (0.5 + desl.z * 0.8);
+        float vento = (sin(tempo * 1.8 + w.x * 0.17 + w.y * 0.11) + 0.4 * sin(tempo * 3.7 + w.x * 0.6)) * 0.28;
+        vec3 q = position * esc;
+        q.x += vento * position.y * position.y * esc;
+        q.xz += w; q.y += m.r - 0.15;
+        vec4 mv = viewMatrix * vec4(q, 1.0);
+        vInfo = vec2(position.y, -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: GLSL_CEU + `
+      varying vec2 vInfo;
+      void main(){
+        vec3 cor = mix(vec3(0.03, 0.07, 0.012), vec3(0.2, 0.32, 0.07), vInfo.x) * (0.18 + forcaSol * 0.4);
+        gl_FragColor = vec4(mix(cor, horizonte, 1.0 - exp(-pow(densidade * vInfo.y, 2.0))), 1.0);''' + "` + GLSL_SAIDA + `" + '''
+      }`
+  });
+  const grama = new THREE.Mesh(geo, material);
+  grama.frustumCulled = false;
+  return grama;
+}
+
+/* ===================== QUALIDADE E SOL ===================== */
+function aplicarQualidade(){
+  const q = QUALIDADE[estado.opcoes.qualidade], { sol, grama } = mundo;
+  grama.geometry.instanceCount = q.grama;
+  sol.shadow.mapSize.setScalar(q.sombra);
+  sol.shadow.map?.dispose();
+  sol.shadow.map = null;
+  detalhe.anisotropy = q.aniso;
+  detalhe.needsUpdate = true;
+  centroArvores = null;
+}
+
+// A área de sombra acompanha o ponto observado e cresce com a altitude
+function posicionarSol(){
+  const { sol, grama } = mundo, e = THREE.MathUtils.clamp(drone.distancia * 1.5, 120, 2500);
+  sol.target.position.copy(drone.alvo);
+  sol.target.updateMatrixWorld();
+  sol.position.copy(U.dirSol.value).multiplyScalar(3000).add(drone.alvo);
+  Object.assign(sol.shadow.camera, { left: -e, right: e, top: e, bottom: -e, near: 100, far: 6000 });
+  sol.shadow.camera.updateProjectionMatrix();
+  sol.shadow.normalBias = e * 3 / sol.shadow.mapSize.x;
+  grama.material.uniforms.centro.value.set(drone.alvo.x, drone.alvo.z);
+  grama.visible = mapaPronto && drone.distancia < 300;
+  U.densidade.value = 1.3 / Math.max(6000, drone.distancia * 3.5);
+  mundo.cena.fog.density = U.densidade.value;
+  mundo.cena.fog.color.copy(U.horizonte.value);
+}
+
+/* ===================== CÂMERA DRONE (DEBUG) ===================== */
+// FASE 3: Modelo do barco e sistemas de navegação.
+const drone = {
+  alvo: new THREE.Vector3(eixoRio(0), 0, 0),
+  rumo: 0.5, inclinacao: 0.6, distancia: 900,
+  joyX: 0, joyY: 0, zoom: 0
+};
+
+function atualizarDrone(dt){
+  const d = drone, lim = CONFIG.mundo / 2;
+  const vel = Math.max(40, d.distancia) * dt;
+  const sen = Math.sin(d.rumo), cos = Math.cos(d.rumo);
+  d.alvo.x = THREE.MathUtils.clamp(d.alvo.x + (d.joyX * cos + d.joyY * sen) * vel, -lim, lim);
+  d.alvo.z = THREE.MathUtils.clamp(d.alvo.z + (d.joyY * cos - d.joyX * sen) * vel, -lim, lim);
+  d.distancia = THREE.MathUtils.clamp(d.distancia * Math.exp(d.zoom * dt * 1.2), 18, 9000);
+  d.alvo.y = THREE.MathUtils.damp(d.alvo.y, Math.max(0, alturaMapa(d.alvo.x, d.alvo.z)), 4, dt || 1);
+
+  const plano = Math.cos(d.inclinacao) * d.distancia;
+  camera.position.set(
+    d.alvo.x + sen * plano,
+    d.alvo.y + Math.sin(d.inclinacao) * d.distancia,
+    d.alvo.z + cos * plano);
+  camera.position.y = Math.max(camera.position.y, alturaMapa(camera.position.x, camera.position.z) + 3);
+  camera.lookAt(d.alvo);
+  // Plano próximo proporcional: evita cintilação nas margens vistas de longe
+  camera.near = THREE.MathUtils.clamp(d.distancia * 0.05, 0.5, 60);
+  camera.updateProjectionMatrix();
+  mundo.marcador.position.copy(d.alvo).y += d.distancia * 0.04;
+  mundo.marcador.scale.setScalar(d.distancia * 0.012);
+}
+
+const pararDrone = () => {
+  drone.joyX = drone.joyY = drone.zoom = 0;
+  $('pino').style.transform = '';
+};
+
+function iniciarControles(canvas){
+  let dedo = null, x = 0, y = 0;
+  canvas.addEventListener('pointerdown', (e) => {
+    if (dedo !== null || estado.atual !== GameState.JOGO) return;
+    dedo = e.pointerId; x = e.clientX; y = e.clientY;
+    canvas.setPointerCapture(dedo);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== dedo) return;
+    drone.rumo -= (e.clientX - x) * 0.005;
+    drone.inclinacao = THREE.MathUtils.clamp(drone.inclinacao + (e.clientY - y) * 0.004, 0.08, 1.45);
+    x = e.clientX; y = e.clientY;
+  });
+  const soltar = (e) => { if (e.pointerId === dedo) dedo = null; };
+  canvas.addEventListener('pointerup', soltar);
+  canvas.addEventListener('pointercancel', soltar);
+
+  // Joystick virtual
+  const joy = $('joy');
+  let idJoy = null;
+  const mover = (e) => {
+    if (e.pointerId !== idJoy) return;
+    const r = joy.getBoundingClientRect();
+    let jx = (e.clientX - r.left - r.width / 2) / 45, jy = (e.clientY - r.top - r.height / 2) / 45;
+    const n = Math.max(1, Math.hypot(jx, jy));
+    drone.joyX = jx / n; drone.joyY = jy / n;
+    $('pino').style.transform = `translate(${drone.joyX * 40}px, ${drone.joyY * 40}px)`;
+  };
+  joy.addEventListener('pointerdown', (e) => { idJoy = e.pointerId; joy.setPointerCapture(idJoy); mover(e); });
+  joy.addEventListener('pointermove', mover);
+  const largar = (e) => {
+    if (e.pointerId !== idJoy) return;
+    idJoy = null; drone.joyX = drone.joyY = 0; $('pino').style.transform = '';
+  };
+  joy.addEventListener('pointerup', largar);
+  joy.addEventListener('pointercancel', largar);
+
+  for (const [id, sentido] of [['btnSubir', 1], ['btnDescer', -1]]){
+    const b = $(id);
+    b.addEventListener('pointerdown', (e) => { drone.zoom = sentido; b.setPointerCapture(e.pointerId); });
+    for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => drone.zoom = 0);
+  }
+}
+
+/* ===================== CICLO DIA/NOITE ===================== */
+function aplicarHora(){
+  const h = estado.hora;
+  let i = 0;
+  while (h >= CICLO[i + 1].h && i < CICLO.length - 2) i++;
+  const a = CICLO[i], b = CICLO[i + 1];
+  const t = THREE.MathUtils.smoothstep(h, a.h, b.h);
+  const mix = THREE.MathUtils.lerp;
+
+  U.zenite.value.lerpColors(a.z, b.z, t);
+  U.horizonte.value.lerpColors(a.hz, b.hz, t);
+  U.corSol.value.lerpColors(a.s, b.s, t);
+  U.forcaSol.value = mix(a.si, b.si, t);
+
+  // Leste = +X, oeste = -X. 6h nasce, 18h se põe
+  const ang = (h - 6) / 12 * Math.PI;
+  U.dirSol.value.set(Math.cos(ang), Math.sin(ang) * 0.9, -0.35).normalize();
+  U.dirLua.value.set(-Math.cos(ang), -Math.sin(ang) * 0.7, -0.45).normalize();
+  U.noite.value = THREE.MathUtils.clamp((0.08 - Math.sin(ang)) / 0.3, 0, 1);
+
+  const { sol, lua, ambiente } = mundo;
+  sol.color.copy(U.corSol.value);
+  sol.intensity = U.forcaSol.value;
+  sol.position.copy(U.dirSol.value).multiplyScalar(20);
+  lua.position.copy(U.dirLua.value).multiplyScalar(20);
+  lua.intensity = U.noite.value * 0.5;
+  ambiente.color.copy(U.zenite.value).lerp(U.horizonte.value, 0.5).addScalar(0.12);
+  ambiente.intensity = mix(a.a, b.a, t);
+}
+
+function mostrarHora(){
+  const min = Math.floor(estado.hora * 60);
+  $('horaValor').textContent = `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+  $('optHora').value = estado.hora;
+}
+
+// Mesma função do shader: o caixote sobe, desce e inclina com a onda
+const CIMA = new THREE.Vector3(0, 1, 0), normal = new THREE.Vector3();
+function flutuar(){
+  const c = mundo.caixote;
+  const o = alturaOnda(c.position.x, c.position.z, estado.tempoOndas);
+  c.position.y = o.y + 0.2;
+  c.quaternion.setFromUnitVectors(CIMA, normal.set(-o.dx, 1, -o.dz).normalize());
+}
+
+/* ===================== RENDERIZAÇÃO ===================== */
+let renderer, camera, mundo;
+
+function iniciarRender(){
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+  if (!gl) throw new Error('WebGL2 indisponível');
+
+  renderer = new THREE.WebGLRenderer({ canvas, context: gl });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  document.body.prepend(canvas);
+
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    mostrarErro('O contexto gráfico foi perdido. Toque em "Tentar novamente".');
+  });
+
+  camera = new THREE.PerspectiveCamera(60, 1, 2, 30000);
+
+  mundo = criarCena();
+  aplicarQualidade();
+  atualizarDrone(0);
+  iniciarControles(canvas);
+  aplicarHora();
+  flutuar();
+  redimensionar();
+}
+
+function desenhar(){
+  posicionarSol();
+  atualizarArvores();
+  mundo.ceu.position.copy(camera.position);
+  mundo.ceu.scale.setScalar(Math.max(1, camera.near / 10));
+  // Passos de 160 m (o anel mais grosso): os vértices caem sempre nos mesmos pontos
+  mundo.terreno.position.set(Math.round(drone.alvo.x / 156.25) * 156.25, 0, Math.round(drone.alvo.z / 156.25) * 156.25);
+  mundo.agua.position.set(Math.round(camera.position.x / 1.5) * 1.5, 0, Math.round(camera.position.z / 1.5) * 1.5);
+  renderer.render(mundo.cena, camera);
+}
+
+function redimensionar(){
+  if (!renderer) return;
+  const l = window.innerWidth, a = window.innerHeight;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALIDADE[estado.opcoes.qualidade].pr));
+  renderer.setSize(l, a);
+  camera.aspect = l / a;
+  camera.updateProjectionMatrix();
+  desenhar();
+}
+
+let anterior = performance.now(), quadros = 0, acumulado = 0;
+let proximo = 0;
+function loop(agora){
+  requestAnimationFrame(loop);
+  if (agora < proximo - 2) return;                    // limite de 30 FPS
+  proximo = Math.max(proximo + 1000 / 30, agora);
+  const real = (agora - anterior) / 1000;
+  const delta = Math.min(Math.max(real, 0), CONFIG.deltaMax);
+  anterior = agora;
+
+  quadros++; acumulado += real;
+  if (acumulado >= 0.5){
+    atualizarFps(Math.round(quadros / acumulado));
+    quadros = 0; acumulado = 0;
+  }
+
+  // Só renderiza durante o jogo: poupa bateria nos menus
+  if (estado.atual !== GameState.JOGO) return;
+  estado.tempoOndas += delta;
+  U.tempo.value = estado.tempoOndas;
+  if (estado.opcoes.relogio){
+    estado.hora = (estado.hora + delta / CONFIG.segundosPorHora) % 24;
+    aplicarHora();
+  }
+  flutuar();
+  atualizarDrone(delta);
+  desenhar();
+}
+
+/* ===================== INTERFACE ===================== */
+function atualizarFps(fps){
+  const el = $('fps');
+  el.textContent = `${fps} FPS`;
+  el.style.color = fps >= 28 ? '#5dff8f' : fps >= 20 ? '#ffe066' : '#ff6b6b';
+}
+
+function mudarEstado(novo){
+  estado.atual = novo;
+  const emJogo = novo === GameState.JOGO;
+  $('menu').hidden = novo !== GameState.MENU;
+  $('config').hidden = novo !== GameState.CONFIG;
+  $('pausa').hidden = novo !== GameState.PAUSA;
+  $('sobre').hidden = true;
+  $('btnPausa').hidden = !emJogo;
+  $('dica').classList.toggle('ativa', emJogo && ehMobile);
+  $('explorar').hidden = !emJogo;
+  pararDrone();
+  if (novo === GameState.CONFIG) mostrarHora();
+  if (novo === GameState.PAUSA || novo === GameState.CONFIG) desenhar();
+}
+
+// Tela cheia e orientação: tentativas opcionais, nunca bloqueiam o jogo
+async function prepararMobile(){
+  if (!ehMobile) return;
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+  } catch (e) { console.warn('Tela cheia recusada:', e.message); }
+  try { await screen.orientation?.lock?.('landscape'); }
+  catch (e) { console.warn('Orientação não bloqueada:', e.message); }
+}
+
+const ACOES = {
+  instalar(){ instalarApp(); },
+  jogar(){ if (!mapaPronto) return; prepararMobile(); mudarEstado(GameState.JOGO); },
+  continuar(){ prepararMobile(); mudarEstado(GameState.JOGO); },
+  pausar(){ mudarEstado(GameState.PAUSA); },
+  menu(){ mudarEstado(GameState.MENU); },
+  sobre(){ $('menu').hidden = true; $('sobre').hidden = false; },  // subtela do MENU
+  config(){ estado.retornoConfig = estado.atual; mudarEstado(GameState.CONFIG); },
+  voltar(){ mudarEstado(estado.retornoConfig); }
+};
+
+function iniciarInterface(){
+  document.addEventListener('click', (e) => {
+    const botao = e.target.closest('[data-acao]');
+    if (botao) ACOES[botao.dataset.acao]();
+  });
+  $('optBalanco').addEventListener('change', (e) => estado.opcoes.balancoCamera = e.target.checked);
+  $('optFps').addEventListener('change', (e) => {
+    estado.opcoes.mostrarFps = e.target.checked;
+    $('fps').hidden = !e.target.checked;
+  });
+  $('optVolume').addEventListener('input', (e) => {
+    estado.opcoes.volume = e.target.value / 100;
+    $('volValor').textContent = `${e.target.value}%`;
+  });
+  $('optHora').addEventListener('input', (e) => {
+    estado.hora = Number(e.target.value);
+    aplicarHora(); mostrarHora(); desenhar();
+  });
+  $('optQualidade').addEventListener('change', (e) => {
+    estado.opcoes.qualidade = e.target.value;
+    aplicarQualidade(); redimensionar();
+  });
+  $('optRelogio').addEventListener('change', (e) => estado.opcoes.relogio = e.target.checked);
+  window.addEventListener('resize', redimensionar);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && estado.atual === GameState.JOGO) mudarEstado(GameState.PAUSA);
+  });
+  // Bloqueia gestos de zoom e menu de contexto
+  for (const tipo of ['gesturestart', 'dblclick', 'contextmenu'])
+    document.addEventListener(tipo, (e) => e.preventDefault(), { passive: false });
+}
+
+/* ===================== PWA ===================== */
+function registrarSW(){
+  if (!('serviceWorker' in navigator)) return;
+  const registrar = () => navigator.serviceWorker.register('./sw.js')
+    .catch((e) => console.warn('Service worker não registrado:', e));
+  if (document.readyState === 'complete') registrar();
+  else window.addEventListener('load', registrar, { once: true });
+}
+
+/* ===================== INÍCIO ===================== */
+registrarSW();
+try {
+  iniciarRender();
+  iniciarInterface();
+  requestAnimationFrame(loop);
+  gerarMapa().catch((e) => mostrarErro('Falha ao gerar o mapa: ' + e.message));
+} catch (e) {
+  console.error(e);
+  mostrarErro('Seu navegador não conseguiu criar o gráfico 3D (WebGL2). Atualize o Chrome e ative a aceleração de hardware. Detalhe: ' + e.message);
+}
+</script>
+</body>
+</html>
